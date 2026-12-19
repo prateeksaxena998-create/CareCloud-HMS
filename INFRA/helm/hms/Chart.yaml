@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cloud-hms
+description: Cloud-Based Healthcare Management System Helm Chart (5-Tier Microservices)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

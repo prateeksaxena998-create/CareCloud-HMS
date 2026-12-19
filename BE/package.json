@@ -1,0 +1,27 @@
+{
+  "name": "cloud-hms-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloud-Based Healthcare Management System - Distributed Microservices Backend",
+  "workspaces": [
+    "shared",
+    "gateway",
+    "services/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n GW,AUTH,PAT,SCH,CLN,PHM,BIL,TEL -c cyan,green,yellow,blue,magenta,white,gray,red \"npm run dev -w gateway\" \"npm run dev -w services/auth-service\" \"npm run dev -w services/patient-service\" \"npm run dev -w services/scheduling-service\" \"npm run dev -w services/clinical-service\" \"npm run dev -w services/pharmacy-lab-service\" \"npm run dev -w services/billing-service\" \"npm run dev -w services/telemetry-worker\"",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "concurrently": "^9.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

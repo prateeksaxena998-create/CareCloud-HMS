@@ -1,0 +1,16 @@
+{
+  "name": "@hms/auth-service",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hms/shared": "*",
+    "@noble/hashes": "^1.6.1",
+    "express": "^4.21.2"
+  }
+}

@@ -1,0 +1,159 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: hms_app
+      POSTGRES_PASSWORD: hms_secret_pass
+      POSTGRES_DB: hms_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./db/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hms_app -d hms_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - ./db/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  redpanda:
+    image: redpandadata/redpanda:latest
+    command:
+      - redpanda start
+      - --overprovisioned
+      - --smp 1
+      - --memory 512M
+      - --reserve-memory 0M
+      - --node-id 0
+      - --check=false
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "19092:19092"
+
+  gateway:
+    build:
+      context: ../BE
+      args:
+        SERVICE_PATH: gateway
+    ports:
+      - "8080:8080"
+    environment:
+      USE_IN_MEMORY_FALLBACK: "false"
+      AUTH_SERVICE_URL: http://auth-service:4001
+      PATIENT_SERVICE_URL: http://patient-service:4002
+      SCHEDULING_SERVICE_URL: http://scheduling-service:4003
+      CLINICAL_SERVICE_URL: http://clinical-service:4004
+      PHARMACY_LAB_SERVICE_URL: http://pharmacy-lab-service:4005
+      BILLING_SERVICE_URL: http://billing-service:4006
+      TELEMETRY_WORKER_URL: http://telemetry-worker:4007
+    depends_on:
+      - auth-service
+
+  auth-service:
+    build:
+      context: ../BE
+      args:
+        SERVICE_PATH: services/auth-service
+    environment:
+      USE_IN_MEMORY_FALLBACK: "false"
+      DATABASE_URL: postgresql://hms_app:hms_secret_pass@postgres:5432/hms_db
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: redpanda:9092
+      GATEWAY_URL: http://gateway:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  patient-service:
+    build:
+      context: ../BE
+      args:
+        SERVICE_PATH: services/patient-service
+    environment:
+      USE_IN_MEMORY_FALLBACK: "false"
+      DATABASE_URL: postgresql://hms_app:hms_secret_pass@postgres:5432/hms_db
+      MONGO_URI: mongodb://mongodb:27017/hms_clinical
+      KAFKA_BROKERS: redpanda:9092
+      GATEWAY_URL: http://gateway:8080
+
+  scheduling-service:
+    build:
+      context: ../BE
+      args:
+        SERVICE_PATH: services/scheduling-service
+    environment:
+      USE_IN_MEMORY_FALLBACK: "false"
+      DATABASE_URL: postgresql://hms_app:hms_secret_pass@postgres:5432/hms_db
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: redpanda:9092
+      GATEWAY_URL: http://gateway:8080
+
+  clinical-service:
+    build:
+      context: ../BE
+      args:
+        SERVICE_PATH: services/clinical-service
+    environment:
+      USE_IN_MEMORY_FALLBACK: "false"
+      DATABASE_URL: postgresql://hms_app:hms_secret_pass@postgres:5432/hms_db
+      MONGO_URI: mongodb://mongodb:27017/hms_clinical
+      KAFKA_BROKERS: redpanda:9092
+      GATEWAY_URL: http://gateway:8080
+
+  pharmacy-lab-service:
+    build:
+      context: ../BE
+      args:
+        SERVICE_PATH: services/pharmacy-lab-service
+    environment:
+      USE_IN_MEMORY_FALLBACK: "false"
+      DATABASE_URL: postgresql://hms_app:hms_secret_pass@postgres:5432/hms_db
+      MONGO_URI: mongodb://mongodb:27017/hms_clinical
+      KAFKA_BROKERS: redpanda:9092
+      GATEWAY_URL: http://gateway:8080
+
+  billing-service:
+    build:
+      context: ../BE
+      args:
+        SERVICE_PATH: services/billing-service
+    environment:
+      USE_IN_MEMORY_FALLBACK: "false"
+      DATABASE_URL: postgresql://hms_app:hms_secret_pass@postgres:5432/hms_db
+      KAFKA_BROKERS: redpanda:9092
+      GATEWAY_URL: http://gateway:8080
+
+  telemetry-worker:
+    build:
+      context: ../BE
+      args:
+        SERVICE_PATH: services/telemetry-worker
+    environment:
+      USE_IN_MEMORY_FALLBACK: "false"
+      MONGO_URI: mongodb://mongodb:27017/hms_clinical
+      KAFKA_BROKERS: redpanda:9092
+      GATEWAY_URL: http://gateway:8080
+
+  frontend:
+    build:
+      context: ../FE
+    ports:
+      - "5173:80"
+    depends_on:
+      - gateway
